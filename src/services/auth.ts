@@ -1,15 +1,27 @@
-import { apiRequest } from './apiClient';
+import { apiRequest, HttpError } from './apiClient';
 import type { AuthPayload, BackendUserInfo } from './types';
 
 const expiryFrom = (headers: Record<string, string>) =>
   headers['x-session-expiry'] ? Number(headers['x-session-expiry']) : undefined;
+
+export const NO_CALENDAR_ACCESS =
+  'Calendar may not be enabled for your account. Ask your administrator. If it should be, try again in a few minutes.';
 
 // POST /auth/login — exchanges the SSO cookie for access and refresh tokens.
 export const ssoLogin = async (): Promise<AuthPayload> => {
   const { data, headers } = await apiRequest<{
     access_token: string;
     user_info: BackendUserInfo;
-  }>('/auth/login', { method: 'POST' });
+  }>('/auth/login', { method: 'POST' }).catch(err => {
+    if (
+      err instanceof HttpError &&
+      err.status === 401 &&
+      err.message.includes('Failed to fetch SSO info')
+    ) {
+      throw new Error(NO_CALENDAR_ACCESS);
+    }
+    throw err;
+  });
 
   return {
     access_token: data.access_token,

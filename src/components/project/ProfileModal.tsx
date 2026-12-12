@@ -87,7 +87,7 @@ export function ProfileModal({ onSignOut }: { onSignOut?: () => void }) {
             <MenuItem
               icon={Pencil}
               label="Edit profile"
-              description="Opens your account on Yukthi SSO"
+              description="Opens your SSO account"
               chevron
               onPress={editProfile}
             />

@@ -11,6 +11,8 @@ export type EnvKey =
   | 'SSO_URL'
   | 'SSO_API_URL'
   | 'SSO_APP_ID'
+  // White-label name shown in the UI (src/config/brand.ts). Empty: the default.
+  | 'BRAND_NAME'
   // Firebase Cloud Messaging (push notifications) — web SDK only; native
   // (iOS/Android) auto-configures from GoogleService-Info.plist /
   // google-services.json instead (git-ignored, not env vars — see

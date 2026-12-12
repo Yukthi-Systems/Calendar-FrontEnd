@@ -8,7 +8,12 @@ import {
   isSsoSessionActive,
   fetchSsoUserInfo,
 } from './sso';
-import { apiLogout, fetchSession, refreshSession } from './auth';
+import {
+  apiLogout,
+  fetchSession,
+  NO_CALENDAR_ACCESS,
+  refreshSession,
+} from './auth';
 import { HttpError } from './apiClient';
 import { queryClient } from './queryClient';
 import {
@@ -305,9 +310,13 @@ export const bootAuth = async (signal: { cancelled: boolean }) => {
       if (!signal.cancelled) {
         persistPayload(data);
       }
-    } catch {
+    } catch (err) {
       if (!signal.cancelled) {
         clearSession();
+        // Signed in to SSO but Calendar isn't enabled: say why, not just the button.
+        if (err instanceof Error && err.message === NO_CALENDAR_ACCESS) {
+          store.set(authErrorMsgAtom, err.message);
+        }
       }
     }
   };

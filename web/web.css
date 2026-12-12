@@ -156,3 +156,47 @@ textarea:focus-visible {
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
 }
+
+/* Login backdrop (src/components/LoginArt.web.tsx): large thin-line calendar icons,
+   softly blurred and drifting — same as YCT-WebUI's login. Colours follow the theme
+   tokens, so light/dark just work. Reduced motion stops the drift (rule above). */
+.login-art {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0;
+  animation: login-art-in 1s ease-out 0.1s forwards;
+}
+.login-art svg {
+  position: absolute;
+  fill: none;
+  stroke-width: 0.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  animation: login-art-float 22s ease-in-out infinite alternate;
+}
+.login-art .accent { stroke: rgb(var(--accent) / 0.3); }
+.login-art .cool { stroke: rgb(var(--border-strong)); }
+.login-art .a1 { width: 270px; top: 6%; left: 5%; filter: blur(3px); transform: rotate(-12deg); }
+.login-art .a2 { width: 180px; top: 9%; right: 9%; filter: blur(4px); transform: rotate(14deg); animation-duration: 26s; animation-delay: -6s; }
+.login-art .a3 { width: 150px; bottom: 12%; left: 12%; filter: blur(4px); transform: rotate(10deg); animation-duration: 24s; animation-delay: -3s; }
+.login-art .a4 { width: 250px; bottom: 6%; right: 6%; filter: blur(3px); transform: rotate(-8deg); animation-duration: 28s; animation-delay: -10s; }
+.login-art .a5 { width: 110px; top: 44%; left: 24%; filter: blur(5px); transform: rotate(-20deg); animation-duration: 20s; animation-delay: -8s; }
+.login-art .a6 { width: 130px; top: 40%; right: 22%; filter: blur(5px); transform: rotate(18deg); animation-duration: 25s; animation-delay: -12s; }
+@media (max-width: 720px) {
+  .login-art .a1 { width: 170px; top: 3%; left: -8%; }
+  .login-art .a2 { width: 120px; top: 12%; right: -4%; }
+  .login-art .a3 { width: 110px; bottom: 14%; left: -2%; }
+  .login-art .a4 { width: 170px; bottom: 3%; right: -10%; }
+  .login-art .a5,
+  .login-art .a6 { display: none; }
+}
+@keyframes login-art-in { to { opacity: 1; } }
+@keyframes login-art-float {
+  from { translate: 0 0; rotate: 0deg; }
+  to { translate: 0 -18px; rotate: 4deg; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .login-art { opacity: 1; }
+}

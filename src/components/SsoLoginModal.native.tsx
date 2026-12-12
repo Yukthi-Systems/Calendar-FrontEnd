@@ -65,7 +65,7 @@ export function SsoLoginModal() {
       <SafeAreaView className="flex-1 bg-bg-main">
         <View className="flex-row items-center justify-between border-b border-border-main px-4 py-3">
           <Text className="text-base font-semibold text-text-heading">
-            Yukthi SSO
+            Sign in
           </Text>
           <Pressable accessibilityRole="button" onPress={cancel} hitSlop={12}>
             <Text className="text-base text-accent">Cancel</Text>

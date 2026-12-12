@@ -2,6 +2,7 @@ import { AppRegistry } from 'react-native';
 import './web.css';
 import App from '../App';
 import { name as appName } from '../app.json';
+import { APP_TITLE } from '../src/config/brand';
 
 // Same registration call the native entry (index.js) makes — react-native-web
 // implements AppRegistry itself, so App.tsx needs no web-specific branching to run
@@ -10,6 +11,8 @@ const rootTag = document.getElementById('app-root');
 if (!rootTag) {
   throw new Error('Missing #app-root element — check web/index.html');
 }
+
+document.title = APP_TITLE;
 
 AppRegistry.registerComponent(appName, () => App);
 // react-native's own .d.ts types `runApplication`'s rootTag as RN's native opaque

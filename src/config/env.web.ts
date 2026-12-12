@@ -15,6 +15,7 @@ const buildValues: Record<EnvKey, string | undefined> = {
   SSO_URL: process.env.SSO_URL,
   SSO_API_URL: process.env.SSO_API_URL,
   SSO_APP_ID: process.env.SSO_APP_ID,
+  BRAND_NAME: process.env.BRAND_NAME,
   FIREBASE_API_KEY: process.env.FIREBASE_API_KEY,
   FIREBASE_AUTH_DOMAIN: process.env.FIREBASE_AUTH_DOMAIN,
   FIREBASE_PROJECT_ID: process.env.FIREBASE_PROJECT_ID,

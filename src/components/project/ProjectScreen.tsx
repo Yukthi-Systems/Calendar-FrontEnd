@@ -95,6 +95,7 @@ import { TableView } from './TableView';
 import { ViewModal } from './ViewModal';
 import { ShareViewModal } from './ShareViewModal';
 import { ViewMenuModal } from './ViewMenuModal';
+import { BRAND_NAME } from '../../config/brand';
 
 const MODE_OPTIONS: {
   key: ContentMode;
@@ -535,12 +536,12 @@ export function ProjectScreen({ onSignOut }: { onSignOut?: () => void }) {
         />
       </View>
       {/* The workspace is the organization's — its name, from the user's record
-          (SSO session as a fallback); "YTC" only until that's known. */}
+          (SSO session as a fallback); the brand name only until that's known. */}
       <Text
         numberOfLines={1}
         className="max-w-[160px] text-base font-semibold text-text-heading"
       >
-        {profile.organization || 'YTC'}
+        {profile.organization || BRAND_NAME}
       </Text>
     </View>
   );
@@ -807,7 +808,7 @@ export function ProjectScreen({ onSignOut }: { onSignOut?: () => void }) {
           numberOfLines={1}
           className="flex-1 text-base font-semibold text-text-heading"
         >
-          {active?.name ?? 'YTC'}
+          {active?.name ?? 'Calendar'}
         </Text>
       </Press>
       {contentMode === 'tasks' ? (
