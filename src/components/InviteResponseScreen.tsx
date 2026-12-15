@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
 import { format, parseISO } from 'date-fns';
 import CalendarCheck2 from 'lucide-react-native/icons/calendar-check-2';
@@ -27,7 +27,10 @@ import type {
   PublicInviteInfoResponse,
 } from '../services/types';
 import { useThemeColors } from '../hooks/useThemeColors';
-import type { InviteRouteParams } from '../hooks/useInviteRoute';
+import {
+  clearInviteAnswerParam,
+  type InviteRouteParams,
+} from '../hooks/useInviteRoute';
 import { Badge, Button, Callout, Field, Input } from './ui';
 
 const TimingRow = ({ label, value }: { label: string; value: string }) => (
@@ -204,6 +207,24 @@ export function InviteResponseScreen({ route }: { route: InviteRouteParams }) {
 
   // Accept has nothing to ask, so it saves right away; Maybe/Decline open the
   // optional-details panel below instead of saving immediately.
+  // The email's Accept / Maybe / Reject buttons: save that answer as soon as the
+  // invite loads — Maybe and Reject go straight through, without the
+  // optional-details step (they can still change it here afterwards). Once only;
+  // skipped when it's already their answer.
+  const answeredFromLink = useRef(false);
+  useEffect(() => {
+    if (!info || !route.answer || answeredFromLink.current) {
+      return;
+    }
+    answeredFromLink.current = true;
+    clearInviteAnswerParam();
+    if (info.event_info.response_status !== route.answer) {
+      respond(route.answer);
+    }
+    // respond() reads the latest info itself; this runs once, when it loads.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [info, route.answer]);
+
   const startResponse = (key: Exclude<InviteResponseStatus, 'PENDING'>) => {
     if (key === 'ACCEPTED') {
       respond('ACCEPTED');
