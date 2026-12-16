@@ -7,6 +7,7 @@ import CircleDot from 'lucide-react-native/icons/circle-dot';
 import CirclePause from 'lucide-react-native/icons/circle-pause';
 import CircleX from 'lucide-react-native/icons/circle-x';
 import ListTree from 'lucide-react-native/icons/list-tree';
+import Mail from 'lucide-react-native/icons/mail';
 import Repeat from 'lucide-react-native/icons/repeat';
 import Search from 'lucide-react-native/icons/search';
 import type { LucideIcon } from 'lucide-react-native';
@@ -15,6 +16,7 @@ import { differenceInCalendarDays, endOfDay, format, parseISO } from 'date-fns';
 import { itemsAtom, selectedItemIdAtom } from '../../atoms/project';
 import { currentUserIdAtom } from '../../atoms/members';
 import { statusInfo } from '../../data/constants';
+import { INVITE_STATUS_INFO } from '../../data/inviteResponse';
 import { useThemeColors } from '../../hooks/useThemeColors';
 import { usePeople, usePerson, type Person } from '../../hooks/useUsers';
 import { describeRecurrence } from '../../data/rrule';
@@ -22,6 +24,7 @@ import { isVirtualRecurringId } from '../../data/recurringOccurrences';
 import { subtaskProgress } from '../../data/tree';
 import { showsField } from '../../data/viewFields';
 import type { Status, ViewField, WorkItem } from '../../data/types';
+import type { InviteResponseStatus } from '../../services/types';
 import { Tooltip } from './Tooltip';
 import {
   Badge,
@@ -299,6 +302,12 @@ export function DueDate({
   );
 }
 
+// An event I'm invited to: "Invited" until I answer, then my answer.
+export const inviteBadge = (status: InviteResponseStatus) => ({
+  ...INVITE_STATUS_INFO[status],
+  ...(status === 'PENDING' ? { label: 'Invited' } : null),
+});
+
 // Compact row used by the team, calendar and search views.
 export function ItemRow({
   item,
@@ -325,7 +334,9 @@ export function ItemRow({
           : 'border-border-main'
       }`}
     >
-      {showsField(fields, 'status') && !virtual ? (
+      {item.invite ? (
+        <Mail size={14} color={INVITE_STATUS_INFO[item.invite.status].color} />
+      ) : showsField(fields, 'status') && !virtual ? (
         <StatusIcon status={item.status} />
       ) : null}
       <View className="flex-1">
@@ -345,11 +356,21 @@ export function ItemRow({
           ) : null}
         </View>
         <View className="mt-0.5 flex-row items-center gap-2">
-          <DueDate item={item} className="text-2xs" />
+          {item.invite ? (
+            <Text className="text-2xs text-text-main">
+              {format(parseISO(item.start), 'MMM d')}
+              {item.startTime ? ` ${item.startTime}` : ''}
+            </Text>
+          ) : (
+            <DueDate item={item} className="text-2xs" />
+          )}
           <SubtaskBadge item={item} />
+          {item.invite ? (
+            <Badge size="sm" {...inviteBadge(item.invite.status)} />
+          ) : null}
         </View>
       </View>
-      {showAssignee && showsField(fields, 'assignee') ? (
+      {showAssignee && !item.invite && showsField(fields, 'assignee') ? (
         <AssigneeAvatars ids={item.assigneeIds} size={20} />
       ) : null}
     </Press>

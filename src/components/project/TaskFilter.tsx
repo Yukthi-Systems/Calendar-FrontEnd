@@ -18,7 +18,7 @@ import {
   useUpdateMySharedViewInfo,
   useViewMutations,
 } from '../../hooks/useViews';
-import { Button, Chip, DateField, Popover, Press } from '../ui';
+import { Button, Chip, DateField, Popover, Press, Switch } from '../ui';
 import { MultiSelectDropdown } from './shared';
 import type { tourTarget } from './tourTargets';
 
@@ -29,7 +29,8 @@ const filtersEqual = (a: TaskFilters, b: TaskFilters) =>
   JSON.stringify([...a.assigneeIds].sort()) ===
     JSON.stringify([...b.assigneeIds].sort()) &&
   a.dueFrom === b.dueFrom &&
-  a.dueTo === b.dueTo;
+  a.dueTo === b.dueTo &&
+  !!a.hideInvites === !!b.hideInvites;
 
 // The quick filter's state for one view (the Table and Calendar layouts): keeps
 // taskFiltersAtom in step with the view's saved filter and saves changes back.
@@ -70,7 +71,10 @@ export function useTaskFilter(view: ProjectView) {
   // view's saved filter never gets applied after a fresh page load.
   const quickFilterSignature = JSON.stringify(view.quickFilter ?? null);
   useEffect(() => {
-    setFilters(view.quickFilter ?? EMPTY_TASK_FILTERS);
+    const saved = view.quickFilter ?? EMPTY_TASK_FILTERS;
+    // A shared calendar never shows invites, so the owner's choice about theirs
+    // would only count as a filter nobody can see.
+    setFilters(view.shared ? { ...saved, hideInvites: undefined } : saved);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only re-run when switching views or when this view's saved filter content changes
   }, [view.id, quickFilterSignature]);
 
@@ -260,6 +264,15 @@ export function TaskFilterPopover({
             </View>
           </View>
         </View>
+        {view.type === 'calendar' && !view.shared ? (
+          <Switch
+            label="Show invited events"
+            value={!filters.hideInvites}
+            onChange={show =>
+              setFilters(f => ({ ...f, hideInvites: show ? undefined : true }))
+            }
+          />
+        ) : null}
         {count > 0 ? (
           <Press
             feedback="none"

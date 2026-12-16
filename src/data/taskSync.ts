@@ -17,6 +17,7 @@ import {
 import type { ProjectView, Reminder, Status, TaskTag, WorkItem } from './types';
 import type {
   CreateTaskPayload,
+  MyInviteDto,
   TaskFilterQuery,
   TaskInfoDto,
   UpdateTaskPayload,
@@ -89,6 +90,33 @@ export function taskFromServer(dto: TaskInfoDto): WorkItem {
     })),
     createdAt: dto.created_at,
     updatedAt: dto.updated_at,
+  };
+}
+
+// An event I'm invited to, as a Calendar entry. The id is prefixed so it's never
+// mistaken for one of my own tasks.
+export const inviteItemId = (taskId: string | number) => `invite:${taskId}`;
+export function inviteFromServer(dto: MyInviteDto): WorkItem {
+  const start = fromTimestamp(dto.start_at);
+  const end = fromTimestamp(dto.end_at);
+  return {
+    id: inviteItemId(dto.task_id),
+    title: dto.title,
+    description: dto.description ?? '',
+    status: STATUS_FROM_BACKEND[dto.task_status],
+    tag: 'event',
+    assigneeIds: [],
+    createdById: '',
+    ownerId: '',
+    parentId: null,
+    totalSubtasks: 0,
+    start: start.date,
+    startTime: start.time,
+    end: end.date,
+    endTime: end.time,
+    recurrence: null,
+    reminders: [],
+    invite: { status: dto.response_status, organizer: dto.organizer_email },
   };
 }
 

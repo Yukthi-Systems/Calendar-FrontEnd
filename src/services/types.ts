@@ -296,6 +296,20 @@ export interface EventInviteeDto {
   invited_at: string;
 }
 
+// GET /invites/mine row shape — an event I'm invited to by e-mail.
+export interface MyInviteDto {
+  task_id: number;
+  title: string;
+  description: string | null;
+  task_status: BackendTaskStatus;
+  start_at: string;
+  end_at: string;
+  organizer_email: string;
+  response_status: InviteResponseStatus;
+  response_info: Record<string, unknown>;
+  invited_at: string;
+}
+
 // GET /public/event/invite/info/{validation_code} row shape — same as
 // EventInviteeDto, plus the fields that double as the invitee's credential
 // (no session; the validation code in the link is all they have).

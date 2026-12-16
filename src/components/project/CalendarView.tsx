@@ -9,6 +9,7 @@ import {
 import CalendarCheck2 from 'lucide-react-native/icons/calendar-check-2';
 import ChevronLeft from 'lucide-react-native/icons/chevron-left';
 import ChevronRight from 'lucide-react-native/icons/chevron-right';
+import Mail from 'lucide-react-native/icons/mail';
 import Plus from 'lucide-react-native/icons/plus';
 import Repeat from 'lucide-react-native/icons/repeat';
 import { useAtomValue, useSetAtom } from 'jotai';
@@ -44,6 +45,7 @@ import {
   selectedTemplateIdAtom,
 } from '../../atoms/project';
 import { statusInfo } from '../../data/constants';
+import { INVITE_STATUS_INFO } from '../../data/inviteResponse';
 import { occurrencesInRange } from '../../data/recurrence';
 import {
   isVirtualRecurringId,
@@ -52,19 +54,28 @@ import {
   withoutCreatedOccurrences,
 } from '../../data/recurringOccurrences';
 import { passesTaskFilter } from '../../data/taskFilter';
+import { inviteItemId } from '../../data/taskSync';
 import { showsField } from '../../data/viewFields';
 import type { ProjectView, ViewField, WorkItem } from '../../data/types';
 import { useThemeColors, useTone } from '../../hooks/useThemeColors';
 import { currentUserIdAtom } from '../../atoms/members';
 import { CALENDAR_MODE_KEY_PREFIX } from '../../services/deviceKeys';
 import { storage } from '../../services/runtime';
+import { useMyInvites } from '../../hooks/useMyInvites';
 import { useRecurringTasks } from '../../hooks/useRecurringTasks';
 import { useCalendarBuckets } from '../../hooks/useTasksSync';
 import { useShortcuts } from '../../hooks/useShortcuts';
 import { useViewAccess } from '../../hooks/useViews';
 import { mix } from '../../theme/color';
-import { Button, IconButton, Kbd, Press, SegmentedControl } from '../ui';
-import { AssigneeAvatars, ItemRow, RecurrenceIcon, StatusIcon } from './shared';
+import { Badge, Button, IconButton, Kbd, Press, SegmentedControl } from '../ui';
+import { InvitedEventSheet } from './InvitedEventSheet';
+import {
+  AssigneeAvatars,
+  inviteBadge,
+  ItemRow,
+  RecurrenceIcon,
+  StatusIcon,
+} from './shared';
 import { TaskFilterPopover, useTaskFilter } from './TaskFilter';
 import { Tooltip } from './Tooltip';
 
@@ -283,12 +294,23 @@ function CalendarBody({
   }, [newDate, setCalendarNewDate]);
   useEffect(() => () => setCalendarNewDate(null), [setCalendarNewDate]);
   const { loadingEarlier, truncatedMonths } = useCalendarBuckets(view);
+  const filter = useTaskFilter(view);
+  const { filters } = filter;
+  // Events I'm invited to, in my own calendars only (a shared one is its owner's).
+  const { invites, failed: invitesFailed } = useMyInvites(
+    agendaFrom < rangeFrom ? agendaFrom : rangeFrom,
+    agendaTo > rangeTo ? agendaTo : rangeTo,
+    !view.shared && !filters.hideInvites,
+  );
+  const [openInvite, setOpenInvite] = useState<WorkItem | null>(null);
   const loadNote = truncatedMonths.length
     ? `Over 2,000 tasks in ${truncatedMonths
         .map(m => format(parseISO(`${m}-01`), 'MMM yyyy'))
         .join(', ')} — not all shown`
     : loadingEarlier
     ? 'Loading earlier tasks…'
+    : invitesFailed
+    ? 'Couldn’t load invited events'
     : null;
   const virtualOccurrences = useMemo(
     () =>
@@ -314,18 +336,18 @@ function CalendarBody({
           ),
     [view.showRecurring, recurringTemplates, occRange, agendaRange, allItems],
   );
-  const filter = useTaskFilter(view);
-  const { filters } = filter;
   // Applied here rather than by the server, so changing it needs no refetch of
   // the month buckets. Everything below (grid, agenda, task count) reads this.
-  const items = useMemo(
-    () =>
-      [
-        ...allItems.filter(i => !i.parentId),
-        ...virtualOccurrences.map(v => v.item),
-      ].filter(i => passesTaskFilter(i, filters)),
-    [allItems, virtualOccurrences, filters],
-  );
+  // Invited events skip the task filters — only their own switch there hides
+  // them — and one already here as a task of mine isn't shown twice.
+  const items = useMemo(() => {
+    const tasks = [
+      ...allItems.filter(i => !i.parentId),
+      ...virtualOccurrences.map(v => v.item),
+    ].filter(i => passesTaskFilter(i, filters));
+    const shown = new Set(tasks.map(i => inviteItemId(i.id)));
+    return [...tasks, ...invites.filter(i => !shown.has(i.id))];
+  }, [allItems, virtualOccurrences, filters, invites]);
   const fields = view.fields;
   const setForm = useSetAtom(itemFormAtom);
   const select = useSetAtom(selectedItemIdAtom);
@@ -337,6 +359,10 @@ function CalendarBody({
   // that view's canCreate actually gets checked, same as every other create
   // entry point there.
   const openOccurrence = (item: WorkItem) => {
+    if (item.invite) {
+      setOpenInvite(item);
+      return;
+    }
     const parsed = parseVirtualRecurringId(item.id);
     if (!parsed) {
       select(item.id);
@@ -524,6 +550,7 @@ function CalendarBody({
                 items={items}
                 fields={fields}
                 onSelectDay={setSelected}
+                onToday={goToday}
                 onOccurrencePress={openOccurrence}
               />
             </ScrollView>
@@ -549,12 +576,17 @@ function CalendarBody({
                 items={items}
                 fields={fields}
                 onSelectDay={setSelected}
+                onToday={goToday}
                 onOccurrencePress={openOccurrence}
               />
             </View>
           </ScrollView>
         )}
       </View>
+      <InvitedEventSheet
+        item={openInvite}
+        onClose={() => setOpenInvite(null)}
+      />
     </View>
   );
 }
@@ -804,7 +836,16 @@ function WeekRow({
 }
 
 const barColor = (item: WorkItem, fields?: ViewField[]) =>
-  showsField(fields, 'status') ? statusInfo(item.status).color : '#9ca3af';
+  item.invite
+    ? INVITE_STATUS_INFO[item.invite.status].color
+    : showsField(fields, 'status')
+    ? statusInfo(item.status).color
+    : '#9ca3af';
+
+// Dashed: not settled yet — a recurring preview, or an invite I haven't accepted.
+const isTentative = (item: WorkItem) =>
+  isVirtualRecurringId(item.id) ||
+  (!!item.invite && item.invite.status !== 'ACCEPTED');
 
 // One task bar across the columns of a week row. Continuations into the
 // previous/next week get square ends and a ‹ / › hint.
@@ -827,6 +868,8 @@ function EventBar({
   const c = useThemeColors();
   const { item } = seg.occ;
   const virtual = isVirtualRecurringId(item.id);
+  const tentative = isTentative(item);
+  const invited = !!item.invite;
   const color = barColor(item, fields);
   const t = toneOf(color);
   const r = 5;
@@ -864,12 +907,16 @@ function EventBar({
           style={{
             flex: 1,
             // Opaque (tint mixed into the card) so grid lines don't show through.
-            backgroundColor: mix(c.card, color, c.dark ? 0.24 : 0.14),
-            borderLeftWidth: seg.isStart ? 3 : 0,
+            // An invite is outlined rather than filled: not one of my own.
+            backgroundColor: invited
+              ? c.card
+              : mix(c.card, color, c.dark ? 0.24 : 0.14),
+            borderStyle: tentative ? 'dashed' : 'solid',
+            borderWidth: tentative || invited ? 1 : 0,
+            borderColor: tentative || invited ? color : undefined,
+            borderLeftWidth: !seg.isStart ? 0 : invited ? 1 : 3,
             borderLeftColor: color,
-            borderStyle: virtual ? 'dashed' : 'solid',
-            borderWidth: virtual ? 1 : 0,
-            borderColor: virtual ? color : undefined,
+            ...(invited && !seg.isEnd ? { borderRightWidth: 0 } : null),
             borderTopLeftRadius: seg.isStart ? r : 0,
             borderBottomLeftRadius: seg.isStart ? r : 0,
             borderTopRightRadius: seg.isEnd ? r : 0,
@@ -882,6 +929,7 @@ function EventBar({
           {!seg.isStart ? (
             <ChevronLeft size={10} color={t.fg} strokeWidth={2.5} />
           ) : null}
+          {item.invite ? <Mail size={10} color={t.fg} /> : null}
           {/* A timed task's start time leads its first segment ("11:45 Standup"). */}
           {seg.isStart && item.startTime ? (
             <Text
@@ -893,7 +941,7 @@ function EventBar({
           ) : null}
           <Text
             numberOfLines={1}
-            style={{ color: t.fg }}
+            style={{ color: invited ? c.heading : t.fg }}
             className={`flex-1 font-medium ${
               detailed ? 'text-xs' : 'text-2xs'
             }`}
@@ -905,7 +953,7 @@ function EventBar({
           ) : virtual ? (
             <Repeat size={10} color={t.fg} />
           ) : null}
-          {detailed && showsField(fields, 'assignee') ? (
+          {detailed && !item.invite && showsField(fields, 'assignee') ? (
             <AssigneeAvatars ids={item.assigneeIds} size={16} max={2} />
           ) : null}
           {!seg.isEnd ? (
@@ -1122,6 +1170,7 @@ function DayCard({
 }) {
   const { item } = occ;
   const virtual = isVirtualRecurringId(item.id);
+  const tentative = isTentative(item);
   const total = differenceInCalendarDays(occ.end, occ.start) + 1;
   const nth = differenceInCalendarDays(startOfDay(day), occ.start) + 1;
   const color = barColor(item, fields);
@@ -1133,13 +1182,17 @@ function DayCard({
       onPress={() => onPress(item)}
       style={{
         borderLeftColor: color,
-        borderStyle: virtual ? 'dashed' : 'solid',
+        borderStyle: tentative ? 'dashed' : 'solid',
+        // Outlined, like its bar on the grid.
+        ...(item.invite ? { borderColor: color, borderLeftWidth: 1 } : null),
       }}
       className={`flex-row items-center gap-3 rounded-xl border border-l-[3px] border-border-main bg-bg-card px-4 py-3 hover:border-border-strong hover:bg-hover ${
         virtual ? 'opacity-80' : ''
       }`}
     >
-      {showsField(fields, 'status') ? (
+      {item.invite ? (
+        <Mail size={16} color={color} />
+      ) : showsField(fields, 'status') ? (
         <StatusIcon status={item.status} size={16} />
       ) : null}
       <View className="flex-1">
@@ -1154,6 +1207,9 @@ function DayCard({
             <RecurrenceIcon freq={item.recurrence} />
           ) : virtual ? (
             <Repeat size={12} color={color} />
+          ) : null}
+          {item.invite ? (
+            <Badge size="sm" {...inviteBadge(item.invite.status)} />
           ) : null}
         </View>
         <Text className="mt-0.5 text-xs text-text-subtle">
@@ -1181,7 +1237,7 @@ function DayCard({
           </View>
         </View>
       ) : null}
-      {showsField(fields, 'assignee') ? (
+      {!item.invite && showsField(fields, 'assignee') ? (
         <AssigneeAvatars ids={item.assigneeIds} size={22} />
       ) : null}
     </Press>
@@ -1191,24 +1247,26 @@ function DayCard({
 // ── Selected-day agenda (beside / below the month grid) ─────────────────────
 
 // How far "Upcoming" looks ahead of the selected day.
-const UPCOMING_DAYS = 7;
+const UPCOMING_DAYS = 14;
 
 const dayLabel = (d: Date) =>
   isToday(d) ? 'Today' : isTomorrow(d) ? 'Tomorrow' : format(d, 'EEE, MMM d');
 
-// The selected day's tasks, then the next week grouped by day. A task is listed
+// The selected day's tasks, then the next UPCOMING_DAYS grouped by day. A task is listed
 // once: under the selected day if it covers it, else on its first day ahead.
 function AgendaPanel({
   day,
   items,
   fields,
   onSelectDay,
+  onToday,
   onOccurrencePress,
 }: {
   day: Date;
   items: WorkItem[];
   fields?: ViewField[];
   onSelectDay: (d: Date) => void;
+  onToday: () => void;
   onOccurrencePress: (item: WorkItem) => void;
 }) {
   const c = useThemeColors();
@@ -1234,13 +1292,20 @@ function AgendaPanel({
 
   return (
     <View>
-      <View className="mb-3">
-        <Text className="text-2xs font-semibold uppercase tracking-wider text-text-subtle">
-          {isToday(day) ? 'Today' : format(day, 'EEEE')}
-        </Text>
-        <Text className="text-lg font-semibold text-text-heading">
-          {format(day, 'MMMM d')}
-        </Text>
+      <View className="mb-3 flex-row items-center justify-between">
+        <View>
+          <Text className="text-2xs font-semibold uppercase tracking-wider text-text-subtle">
+            {isToday(day) ? 'Today' : format(day, 'EEEE')}
+          </Text>
+          <Text className="text-lg font-semibold text-text-heading">
+            {format(day, 'MMMM d')}
+          </Text>
+        </View>
+        {!isToday(day) ? (
+          <Button size="sm" variant="ghost" onPress={onToday}>
+            Back to today
+          </Button>
+        ) : null}
       </View>
       <View className="gap-1.5">
         {agenda.map(o => (
@@ -1265,7 +1330,7 @@ function AgendaPanel({
       </View>
 
       <Text className="mb-2 mt-6 text-2xs font-semibold uppercase tracking-wider text-text-subtle">
-        Upcoming
+        Next {UPCOMING_DAYS} days
       </Text>
       {upcoming.length === 0 ? (
         <Text className="text-sm text-text-subtle">

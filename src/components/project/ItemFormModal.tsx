@@ -517,10 +517,9 @@ export function ItemFormModal() {
         )}
 
         {tag === 'event' && editing ? (
-          <Callout>
-            Event tasks invite people by e-mail instead of assigning them —
-            you’ll find Invitees on the task.
-          </Callout>
+          <Text className="text-xs text-text-subtle">
+            To add or remove invitees, open the event.
+          </Text>
         ) : null}
         {tag === 'event' && !editing ? (
           <Field

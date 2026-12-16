@@ -1,3 +1,5 @@
+import type { InviteResponseStatus } from '../services/types';
+
 export type Status =
   | 'not_started'
   | 'in_progress'
@@ -75,6 +77,9 @@ export interface WorkItem {
   // real task yet (src/data/recurringOccurrences.ts).
   createdAt?: string;
   updatedAt?: string;
+  // Set only on an event I'm invited to (src/hooks/useMyInvites.ts) — shown
+  // on the Calendar, view-only, never in itemsAtom.
+  invite?: { status: InviteResponseStatus; organizer: string };
 }
 
 // Optional per-field toggles for the Table and Calendar layouts (the task title
@@ -103,6 +108,8 @@ export interface TaskQuickFilter {
   // 'yyyy-MM-dd', or '' for unset — filters on the task's Due date (item.end).
   dueFrom: string;
   dueTo: string;
+  // Calendar only: leave out the events I'm invited to. Absent = shown.
+  hideInvites?: boolean;
 }
 
 export interface ProjectView {

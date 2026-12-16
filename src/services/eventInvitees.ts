@@ -2,6 +2,7 @@ import { apiRequest } from './apiClient';
 import type {
   EventInviteeDto,
   InviteResponseStatus,
+  MyInviteDto,
   PublicInviteInfoResponse,
 } from './types';
 
@@ -61,6 +62,22 @@ export const listInvitees = async (
 ): Promise<EventInviteeDto[]> => {
   const { data } = await apiRequest<EventInviteeDto[]>(
     `/invites/list/${viewId}/${taskId}`,
+    { accessToken },
+  );
+  return data;
+};
+
+// Events I'm invited to that overlap the range (declined ones included). The
+// server matches on the session's own e-mail.
+export const listMyInvites = async (
+  accessToken: string,
+  startAt: string,
+  endAt: string,
+): Promise<MyInviteDto[]> => {
+  const { data } = await apiRequest<MyInviteDto[]>(
+    `/invites/mine?start_at=${encodeURIComponent(
+      startAt,
+    )}&end_at=${encodeURIComponent(endAt)}`,
     { accessToken },
   );
   return data;

@@ -4,6 +4,7 @@ import { useAtomValue } from 'jotai';
 import { itemsAtom } from '../atoms/project';
 import { errorMessage, toast } from '../atoms/feedback';
 import { useTaskMutations } from './useTaskMutations';
+import { MY_INVITES_KEY } from './useMyInvites';
 import { refetchCalendarBuckets } from './useTasksSync';
 import { myShareKey, useActiveView, useViewList } from './useViews';
 
@@ -37,6 +38,7 @@ export function useRefresh() {
           : null,
         view?.type === 'calendar' ? refetchCalendarBuckets(queryClient, view) : null,
         queryClient.invalidateQueries({ queryKey: ['taskSearch'] }),
+        queryClient.invalidateQueries({ queryKey: MY_INVITES_KEY }),
       ]);
       // Only parents that are themselves loaded in this view (an orphaned subtask
       // has nothing here to re-read through).

@@ -6,7 +6,8 @@ export const taskFilterCount = (f: TaskQuickFilter) =>
   f.statuses.length +
   f.tags.length +
   f.assigneeIds.length +
-  (f.dueFrom || f.dueTo ? 1 : 0);
+  (f.dueFrom || f.dueTo ? 1 : 0) +
+  (f.hideInvites ? 1 : 0);
 
 // Whether this task, judged on its own fields, passes the quick filter.
 export const passesTaskFilter = (i: WorkItem, f: TaskQuickFilter) =>
