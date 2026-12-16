@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Platform, Text, View, type ViewInstance } from 'react-native';
+import Mail from 'lucide-react-native/icons/mail';
 import Plus from 'lucide-react-native/icons/plus';
 import { useUserSearch } from '../../hooks/useUsers';
 import { useThemeColors } from '../../hooks/useThemeColors';
@@ -195,11 +196,44 @@ export function InviteEmailInput({
                     </Press>
                   ))}
                 </View>
-              ) : (
+              ) : exclude.has(trimmedEmail.toLowerCase()) ? (
                 <Text className="px-2 py-1.5 text-sm text-text-subtle">
-                  No matching members — press {addLabel} to add “{trimmedEmail}”
-                  by e-mail anyway.
+                  Already invited
                 </Text>
+              ) : isValidEmail(trimmedEmail) ? (
+                <Press
+                  accessibilityRole="button"
+                  accessibilityLabel={`Invite ${trimmedEmail}`}
+                  onPress={() => add()}
+                  className="flex-row items-center gap-2 rounded-md px-2 py-1.5 hover:bg-hover"
+                >
+                  <View className="h-[22px] w-[22px] items-center justify-center rounded-full bg-muted">
+                    <Mail size={12} color={c.subtle} />
+                  </View>
+                  <View className="flex-1">
+                    <Text
+                      numberOfLines={1}
+                      className="text-sm text-text-heading"
+                    >
+                      Invite {trimmedEmail}
+                    </Text>
+                    <Text
+                      numberOfLines={1}
+                      className="text-2xs text-text-subtle"
+                    >
+                      Not found in members, invite by e-mail
+                    </Text>
+                  </View>
+                </Press>
+              ) : (
+                <View className="px-2 py-1.5">
+                  <Text className="text-sm text-text-heading">
+                    No members found
+                  </Text>
+                  <Text className="text-2xs text-text-subtle">
+                    Enter a full e-mail address to invite someone else
+                  </Text>
+                </View>
               )}
             </View>
           </SuggestPortal>
